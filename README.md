@@ -5,8 +5,6 @@
 ## Возможности
 
 - **15 баз данных SQLite** в `pakchunk0-WindowsNoEditor_10000_P.pak`:
-  - сохранена база терминов и перевода из версии 3.8 (Скиталец, Кальхаро, Тени Ревербераций, Поле Тацета, Высвобождение Резонанса, Эхо, Астрит и т. д.);
-  - все новые строки 4.0.8 переведены через **DeepSeek v4.1 Flash** с сохранением тегов, переменных и глоссария;
   - поддержка `RedirectDbIndex` (`lang_multi_text.db`, `lang_multi_text_1sthalf.db`, `lang_multi_text_2ndhalf.db`, `lang_hot_patch.db`).
 - **Выбор шрифтов** в установщике (упаковываются в `pakchunk0-WindowsNoEditor_10001_P.pak`):
   - **Genshin Impact (`HYWenHei Extended`, кириллица)**;
