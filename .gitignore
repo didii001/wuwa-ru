@@ -1,0 +1,26 @@
+# Build artifacts
+bin/
+obj/
+app/
+
+# Large game/localization binary assets
+paks/
+paks_3.8_backup/
+extracted/
+work/
+*.pak
+*.sig
+*.db
+*.db-journal
+*.ufont
+*.ttf
+*.otf
+*.exe
+*.dll
+*.pdb
+
+# Local config
+launcher_config.json
+__pycache__/
+*.pyc
+.venv/
