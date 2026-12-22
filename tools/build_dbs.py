@@ -7,6 +7,8 @@ import sys
 EN_ROOT = r"c:\rusif\work\arikatsu\Textmaps\en"
 RU_38_DIR = r"c:\rusif\extracted\Client\Content\Aki\ConfigDB\en"
 CACHE_PATH = r"c:\rusif\work\tr_cache.json"
+BY_ID_PATH = r"c:\rusif\work\tr_cache_40_by_id.json"
+BY_CAT_PATH = r"c:\rusif\work\tr_cache_40_by_cat.json"
 OUT_DIR = r"c:\rusif\work\built_dbs_4.0\Client\Content\Aki\ConfigDB\en"
 
 TEXT_OVERRIDES = {
@@ -17,6 +19,40 @@ TEXT_OVERRIDES = {
         "Логи можно найти здесь: Wuthering Waves Game\\Client\\Saved\\Logs)"
     ),
 }
+
+
+def cat_for_id(rid: str) -> str:
+    pfx = rid.split("_")[0]
+    if pfx in ("Skill", "SkillDescription", "ComboTeaching"):
+        return "UI:Навык/описание умения"
+    if pfx in ("ItemInfo",):
+        return "UI:Предмет"
+    if pfx in ("Speaker",):
+        return "UI:Имя персонажа/NPC"
+    if pfx in ("LyricsText",):
+        return "Песня (художественный перевод)"
+    if pfx in ("Quest", "LevelPlay", "MapMark", "Achievement"):
+        return "UI:Задание/карта/достижение"
+    if pfx in ("Tutorial", "GuideTutorialPage", "GuideFocusNew"):
+        return "UI:Обучение/подсказка"
+    if pfx in ("FateDice",):
+        return "Мини-игра:Кости судьбы"
+    if pfx in ("MechaSync", "MechaColor"):
+        return "UI:Мехакостюм"
+    if pfx in ("PrefabTextItem", "AccessPath", "ConfirmBox", "Text"):
+        return "UI:Интерфейс"
+    return f"Игра:{pfx}"
+
+
+def lookup_tr(rid: str, ev: str, by_id: dict, by_cat: dict, cache: dict):
+    if rid in by_id and by_id[rid].strip():
+        return by_id[rid]
+    ckey = f"{cat_for_id(rid)}\t{ev}"
+    if ckey in by_cat and by_cat[ckey].strip():
+        return by_cat[ckey]
+    if ev in cache and cache[ev].strip():
+        return cache[ev]
+    return None
 
 # The 13 DBs from 3.8.0 RU (we copy untouched ones directly and update multi_text + hot_patch)
 COPY_AS_IS = [
@@ -48,7 +84,9 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
 
     cache = json.load(open(CACHE_PATH, "r", encoding="utf-8"))
-    print(f"Loaded translation cache: {len(cache):,} entries")
+    by_id = json.load(open(BY_ID_PATH, "r", encoding="utf-8")) if os.path.exists(BY_ID_PATH) else {}
+    by_cat = json.load(open(BY_CAT_PATH, "r", encoding="utf-8")) if os.path.exists(BY_CAT_PATH) else {}
+    print(f"Loaded caches: by_id={len(by_id):,}, by_cat={len(by_cat):,}, fallback={len(cache):,}")
 
     # 1. Copy the 11 unchanged DBs directly (already 100% key-covered vs 4.0.8)
     for name in COPY_AS_IS:
@@ -78,13 +116,15 @@ def main():
         ev = "" if r.get("Content") is None else str(r["Content"])
         if k in ru38_hp and ru38_hp[k].strip():
             rv = ru38_hp[k]
-        elif ev in cache:
-            rv = cache[ev]
-            hp_new += 1
         else:
-            rv = ev
-            if ev.strip():
+            tr = lookup_tr(k, ev, by_id, by_cat, cache)
+            if tr is not None:
+                rv = tr
                 hp_new += 1
+            else:
+                rv = ev
+                if ev.strip():
+                    hp_new += 1
         hp_rows.append((k, rv))
     # Preserve any 3.8.0 keys not in 4.0.8? No harm adding them if missing
     en_hp_ids = {k for k, _ in hp_rows}
@@ -134,19 +174,22 @@ def main():
             rv = ru38_mt[k]
             rv_s = rv.strip()
             # Replace empty/**** rows in 3.8.0 if we have a real translation
-            if (not rv_s or (set(rv_s) <= set("* ") and len(rv_s) >= 3)) and ev in cache:
-                mt_rows.append((k, cache[ev], 0))
+            tr = lookup_tr(k, ev, by_id, by_cat, cache)
+            if (not rv_s or (set(rv_s) <= set("* ") and len(rv_s) >= 3)) and tr is not None:
+                mt_rows.append((k, tr, 0))
                 translated += 1
             else:
                 mt_rows.append((k, rv, 0))
                 reused += 1
-        elif ev in cache:
-            mt_rows.append((k, cache[ev], 0))
-            translated += 1
         else:
-            mt_rows.append((k, ev, 0))
-            if ev.strip():
-                fallback_en += 1
+            tr = lookup_tr(k, ev, by_id, by_cat, cache)
+            if tr is not None:
+                mt_rows.append((k, tr, 0))
+                translated += 1
+            else:
+                mt_rows.append((k, ev, 0))
+                if ev.strip():
+                    fallback_en += 1
 
     # Also keep any legacy 3.8.0 keys that aren't in 4.0.8 just in case (optional — keeping them won't hurt)
     kept_legacy = 0
@@ -191,8 +234,9 @@ def main():
         for r in data:
             k = str(r["Id"])
             ev = "" if r.get("Content") is None else str(r["Content"])
-            if ev in cache:
-                rows.append((k, cache[ev]))
+            tr = lookup_tr(k, ev, by_id, by_cat, cache)
+            if tr is not None:
+                rows.append((k, tr))
                 tr_cnt += 1
             else:
                 rows.append((k, ev))
